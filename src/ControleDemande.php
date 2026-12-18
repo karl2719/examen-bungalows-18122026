@@ -24,7 +24,6 @@ final class ControleDemande
         $dateArrivee = Dates::lire($arrivee);
         $dateDepart = Dates::lire($depart);
 
-        // Si une date est invalide, seul ce refus s'affiche.
         if ($dateArrivee === null || $dateDepart === null) {
             return ["La date d'arrivée ou de départ est invalide (format attendu : AAAA-MM-JJ)."];
         }
@@ -38,6 +37,14 @@ final class ControleDemande
             $erreurs[] = "Le départ doit être strictement après l'arrivée.";
         }
 
+        $nbNuits = count(Dates::nuits($arrivee, $depart));
+        if ($adultes < 1) {
+            $erreurs[] = "Il faut au moins un adulte.";
+        }
+        if ($nbNuits > 30) {
+            $erreurs[] = "Un séjour dure 30 nuits au plus.";
+        }
+
         $stmt = $db->prepare('SELECT id, nom, capacite FROM bungalow WHERE id = ?');
         $stmt->execute([$idBungalow]);
         $bungalow = $stmt->fetch();
@@ -45,7 +52,7 @@ final class ControleDemande
         if ($bungalow === false) {
             $erreurs[] = "Bungalow inexistant.";
         } else {
-            $placesEnfants = intdiv($enfants + 1, 2); 
+            $placesEnfants = intdiv($enfants + 1, 2);
             $places = $adultes + $placesEnfants;
             if ($places > (int) $bungalow['capacite']) {
                 $erreurs[] = "Capacité dépassée : " . $places . " place(s) demandée(s) pour " . (int) $bungalow['capacite'] . " disponible(s).";
