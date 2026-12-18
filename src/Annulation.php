@@ -5,11 +5,6 @@ namespace Bungalows;
 
 final class Annulation
 {
-    /**
-     * Calcule la pénalité d'annulation (R13, R14).
-     *
-     * @return array{jours_avant:int,pourcentage:int,penalite:int,remboursement:int,reste_du:int}
-     */
     public static function calculer(int $net, int $verse, string $arrivee, string $dateAnnulation): array
     {
         $joursAvant = Dates::ecartJours($dateAnnulation, $arrivee);
