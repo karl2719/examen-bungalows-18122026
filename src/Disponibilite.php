@@ -11,9 +11,14 @@ final class Disponibilite
         PDO $db,
         int $idBungalow,
         string $arrivee,
-        string $depart
+        string $depart,
+        ?int $idReservationAIgnorer = null
     ): bool {
-        $sql = <<<'SQL'
+        $conditionIgnorer = $idReservationAIgnorer === null
+            ? ''
+            : 'AND id <> :id_a_ignorer';
+
+        $sql = <<<SQL
             SELECT COUNT(*)
             FROM (
                 SELECT id
@@ -22,6 +27,7 @@ final class Disponibilite
                   AND statut = 'CONFIRMEE'
                   AND arrivee < :depart_reservation
                   AND depart > :arrivee_reservation
+                  $conditionIgnorer
 
                 UNION ALL
 
@@ -34,14 +40,20 @@ final class Disponibilite
             SQL;
 
         $stmt = $db->prepare($sql);
-        $stmt->execute([
+        $parametres = [
             'id_reservation' => $idBungalow,
             'depart_reservation' => $depart,
             'arrivee_reservation' => $arrivee,
             'id_fermeture' => $idBungalow,
             'depart_fermeture' => $depart,
             'arrivee_fermeture' => $arrivee,
-        ]);
+        ];
+
+        if ($idReservationAIgnorer !== null) {
+            $parametres['id_a_ignorer'] = $idReservationAIgnorer;
+        }
+
+        $stmt->execute($parametres);
 
         return (int) $stmt->fetchColumn() === 0;
     }
