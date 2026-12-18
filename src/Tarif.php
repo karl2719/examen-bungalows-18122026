@@ -150,6 +150,41 @@ final class Tarif
     }
 
     /**
+     * Choisit la remise à appliquer (R10).
+     * Les remises ne se cumulent pas : on garde la plus forte (plus grand pourcentage).
+     * En cas d'égalité de pourcentage, la remise de longue durée est retenue.
+     *
+     * @param array{pourcentage:int,montant:int} $duree
+     * @param array{pourcentage:int,montant:int,applicable:bool,nb_sejours:int} $fidelite
+     * @return array{type:string,pourcentage:int,montant:int}
+     */
+    public static function choisirRemise(array $duree, array $fidelite): array
+    {
+        $montantDuree = (int) $duree['montant'];
+        $pctDuree = (int) $duree['pourcentage'];
+
+        $montantFidelite = (!empty($fidelite['applicable'])) ? (int) $fidelite['montant'] : 0;
+        $pctFidelite = (!empty($fidelite['applicable'])) ? (int) $fidelite['pourcentage'] : 0;
+
+        // Fidélité retenue seulement si son pourcentage est STRICTEMENT plus grand.
+        // En cas d'égalité -> longue durée (R10).
+        if ($pctFidelite > $pctDuree) {
+            return ['type' => 'fidélité', 'pourcentage' => $pctFidelite, 'montant' => $montantFidelite];
+        }
+
+        if ($montantDuree > 0) {
+            return ['type' => 'longue durée', 'pourcentage' => $pctDuree, 'montant' => $montantDuree];
+        }
+
+        // Pas de remise de durée ; fidélité éventuelle (cas non atteint en pratique car égalité gérée plus haut)
+        if ($montantFidelite > 0) {
+            return ['type' => 'fidélité', 'pourcentage' => $pctFidelite, 'montant' => $montantFidelite];
+        }
+
+        return ['type' => 'aucune', 'pourcentage' => 0, 'montant' => 0];
+    }
+
+    /**
      * Arrondi à l'entier le plus proche (0,5 vers le haut), en arithmétique entière.
      * Calcule round(valeur / diviseur).
      */

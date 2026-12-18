@@ -97,20 +97,10 @@ Flight::route('POST /devis', function (): void {
         $sousTotal += $prixNuit;
     }
 
+    // Remises (R8 durée, R9 fidélité) : on applique la plus forte (R10).
     $remiseDuree = Bungalows\Tarif::remiseLongueDuree($db, $sousTotal, $nbNuits);
     $remiseFidelite = Bungalows\Tarif::remiseFidelite($db, $sousTotal, $saisie['email'], $jour, $nuits);
-
-    $remiseAppliquee = ['type' => 'aucune', 'pourcentage' => 0, 'montant' => 0];
-    if ($remiseDuree['montant'] > 0 || ($remiseFidelite['applicable'] && $remiseFidelite['montant'] > 0)) {
-        // En cas d'égalité de pourcentage, la remise de longue durée est retenue (R10).
-        if ($remiseFidelite['applicable'] && $remiseFidelite['pourcentage'] > $remiseDuree['pourcentage']) {
-            $remiseAppliquee = ['type' => 'fidélité', 'pourcentage' => $remiseFidelite['pourcentage'], 'montant' => $remiseFidelite['montant']];
-        } elseif ($remiseDuree['montant'] > 0) {
-            $remiseAppliquee = ['type' => 'longue durée', 'pourcentage' => $remiseDuree['pourcentage'], 'montant' => $remiseDuree['montant']];
-        } else {
-            $remiseAppliquee = ['type' => 'fidélité', 'pourcentage' => $remiseFidelite['pourcentage'], 'montant' => $remiseFidelite['montant']];
-        }
-    }
+    $remiseAppliquee = Bungalows\Tarif::choisirRemise($remiseDuree, $remiseFidelite);
 
     $net = $sousTotal - $remiseAppliquee['montant'];
 
