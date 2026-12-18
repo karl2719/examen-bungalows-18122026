@@ -1,7 +1,7 @@
 # Notes du binôme
 
-**Binôme :** Prénom NOM (A) et Prénom NOM (B)
-**Groupe / classe :**
+**Binôme :** Maminaina ANDRINANASOLO et Rinah Karl RAVOHITSOA 
+**Groupe / classe :** Groupe A P18
 
 ## Répartition du travail
 
