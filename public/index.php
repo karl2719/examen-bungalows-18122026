@@ -56,35 +56,68 @@ function jourDuFormulaire(): string
 Flight::route('GET /', fn () => page());
 
 Flight::route('POST /devis', function (): void {
-    $demande = demande();
+    $saisie = demande();
+    $jour = jourDuFormulaire();
     $db = Base::ouvrir();
-    $erreurs = [];
-    $lignes = [];
 
-    $arrivee = Dates::lire($demande['arrivee']);
-    $depart = Dates::lire($demande['depart']);
+    $erreurs = Bungalows\ControleDemande::erreursDemande($saisie, $jour, $db);
 
-    if ($arrivee === null || $depart === null) {
-        $erreurs[] = 'les dates saisies ne sont pas valide ';
-    } elseif ($depart <= $arrivee) {
-        $erreurs[] = 'le depart doit etre apres l’arrive';
-    } elseif (Disponibilite::estDisponible(
+    // Disponibilité (R2) : contrôlée seulement si la demande de base est valide.
+    if ($erreurs === [] && !Disponibilite::estDisponible(
         $db,
-        $demande['id_bungalow'],
-        $demande['arrivee'],
-        $demande['depart']
+        $saisie['id_bungalow'],
+        $saisie['arrivee'],
+        $saisie['depart']
     )) {
-        $lignes[] = ['disponibilite', 'Le bungalow est disponible'];
-    } else {
-        $erreurs[] = 'le bungalow est deja reserve ou ferme sur ces date';
+        $erreurs[] = 'Le bungalow est déjà réservé ou fermé sur ces dates.';
     }
 
+    if ($erreurs !== []) {
+        page([
+            'saisie' => $saisie,
+            'jour' => $jour,
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
+        ]);
+        return;
+    }
+
+    $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = ?');
+    $stmt->execute([$saisie['id_bungalow']]);
+    $bungalow = $stmt->fetch();
+
+    $nuits = Dates::nuits($saisie['arrivee'], $saisie['depart']);
+    $nbNuits = count($nuits);
+    $prixBase = (int) $bungalow['prix_base'];
+
+    $detail = [];
+    $sousTotal = 0;
+    foreach ($nuits as $nuit) {
+        $prixNuit = $prixBase; // base (saisons/week-end à ajouter au niveau 2)
+        $detail[] = [$nuit, $prixNuit];
+        $sousTotal += $prixNuit;
+    }
+
+    $remise = Bungalows\Tarif::remiseLongueDuree($db, $sousTotal, $nbNuits);
+    $net = $sousTotal - $remise['montant'];
+
+    $lignes = [
+        ['Nombre de nuits', (string) $nbNuits],
+        ['Sous-total', $sousTotal],
+    ];
+    if ($remise['montant'] > 0) {
+        $lignes[] = ['Remise longue durée (' . $remise['pourcentage'] . ' %)', -$remise['montant']];
+    } else {
+        $lignes[] = ['Remise', 0];
+    }
+    $lignes[] = ['Net', $net];
+
     page([
-        'saisie' => $demande,
+        'saisie' => $saisie,
+        'jour' => $jour,
         'resultat' => [
-            'erreurs' => $erreurs,
+            'erreurs' => [],
             'lignes' => $lignes,
-            'detail' => [],
+            'detail' => $detail,
             'reservable' => false,
         ],
     ]);
@@ -93,28 +126,5 @@ Flight::route('POST /devis', function (): void {
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
-
-Flight::route('POST /devis', function (): void {
-    $saisie = demande();
-    $jour = jourDuFormulaire();
-    $db = Base::ouvrir();
-
-    $erreurs = Bungalows\ControleDemande::erreursDemande($saisie, $jour, $db);
-
-    if ($erreurs !== []) {
-        page([
-            'saisie' => $saisie,
-            'jour' => $jour,
-            'resultat' => ['erreurs' => $erreurs],
-        ]);
-        return;
-    }
-
-    page([
-        'saisie' => $saisie,
-        'jour' => $jour,
-        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable.'],
-    ]);
-});
 
 Flight::start();

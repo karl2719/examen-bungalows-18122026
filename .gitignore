@@ -38,3 +38,4 @@ vendor/flightphp/core/flight/template/View.php
 vendor/flightphp/core/flight/util/Collection.php
 vendor/flightphp/core/flight/util/Json.php
 vendor/flightphp/core/flight/util/ReturnTypeWillChange.php
+data/bungalows.sqlite
