@@ -14,7 +14,7 @@ final class Dates
     public static function lire(string $texte): ?DateTimeImmutable
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', $texte);
-        if ($d === false || $d->format('AAAA-MM-JJ') !== $texte) {
+        if ($d === false || $d->format('Y-m-d') !== $texte) {
             return null;
         }
         return $d;

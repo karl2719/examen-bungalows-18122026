@@ -60,8 +60,9 @@ Flight::route('GET /', fn () => page());
 Flight::route('POST /devis', function (): void {
     $saisie = demande();
     $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
 
-    $erreurs = Bungalows\ControleDemande::erreursR1($saisie, $jour);
+    $erreurs = Bungalows\ControleDemande::erreursDemande($saisie, $jour, $db);
 
     if ($erreurs !== []) {
         page([
