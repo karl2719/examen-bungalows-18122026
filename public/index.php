@@ -81,6 +81,7 @@ Flight::route('POST /devis', function (): void {
         return;
     }
 
+    $erreurs = Bungalows\Tarif::erreursSejourMinimal($saisie['arrivee'], $saisie['depart']);
     $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = ?');
     $stmt->execute([$saisie['id_bungalow']]);
     $bungalow = $stmt->fetch();
@@ -194,6 +195,68 @@ Flight::route('POST /reserver', function (): void {
         'saisie' => $saisie,
         'jour' => $jour,
         'message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée. Acompte versé : ' . number_format($acompte, 0, ',', ' ') . ' Ar.'],
+    ]);
+});
+
+Flight::route('POST /annuler/@id', function (int $id): void {
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $stmt = $db->prepare('SELECT * FROM reservation WHERE id = ?');
+    $stmt->execute([$id]);
+    $reservation = $stmt->fetch();
+
+    if ($reservation === false) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation inconnue.'],
+        ]);
+        return;
+    }
+
+    if ($reservation['statut'] === 'ANNULEE') {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation déjà annulée.'],
+        ]);
+        return;
+    }
+
+    if ($jour >= (string) $reservation['depart']) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => "Annulation impossible : le séjour est terminé."],
+        ]);
+        return;
+    }
+
+    $calcul = Bungalows\Annulation::calculer(
+        (int) $reservation['net'],
+        (int) $reservation['verse'],
+        (string) $reservation['arrivee'],
+        $jour
+    );
+
+    $maj = $db->prepare(
+        "UPDATE reservation
+         SET statut = 'ANNULEE', penalite = ?, remboursement = ?, annulee_le = ?
+         WHERE id = ?"
+    );
+    $maj->execute([
+        $calcul['penalite'],
+        $calcul['remboursement'],
+        $jour,
+        $id,
+    ]);
+
+    page([
+        'jour' => $jour,
+        'message' => [
+            'type' => 'ok',
+            'texte' => 'Réservation n°' . $id . ' annulée. Pénalité : ' . $calcul['penalite']
+                . ' Ar, remboursement : ' . $calcul['remboursement']
+                . ' Ar, reste dû : ' . $calcul['reste_du'] . ' Ar.',
+        ],
     ]);
 });
 
