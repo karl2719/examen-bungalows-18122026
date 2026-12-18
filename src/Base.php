@@ -14,12 +14,16 @@ final class Base
     public static function ouvrir(): PDO
     {
         $chemin = self::RACINE . '/data/bungalows.sqlite';
-        $nouvelle = !file_exists($chemin);
+        $existe = file_exists($chemin);
         $db = self::connexion('sqlite:' . $chemin);
-        if ($nouvelle) {
+
+        // Base neuve OU fichier vide/partiel (ex. créé mais jamais initialisé) : on initialise.
+        $initialisee = (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bungalow'")->fetchColumn() > 0;
+        if (!$existe || !$initialisee) {
             $db->exec(file_get_contents(self::RACINE . '/schema.sql'));
             $db->exec(file_get_contents(self::RACINE . '/seed.sql'));
         }
+
         self::migrer($db);
         return $db;
     }
