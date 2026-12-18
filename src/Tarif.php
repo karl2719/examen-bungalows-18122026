@@ -27,6 +27,24 @@ final class Tarif
     {
         return self::coefficientSaison($nuit) === self::reglesSaison()['coefficients']['haute'];
     }
+
+    public static function estWeekend(string $nuit): bool
+    {
+        $date = Dates::lire($nuit);
+        if ($date === null) {
+            return false;
+        }
+        $jour = (int) $date->format('N'); 
+        return $jour === 5 || $jour === 6;
+    }
+
+    public static function prixNuit(int $prixBase, string $nuit): int
+    {
+        $saison = self::coefficientSaison($nuit);
+        $weekEnd = self::estWeekend($nuit) ? 120 : 100;
+
+        return intdiv($prixBase * $saison * $weekEnd + 5000, 10000);
+    }
     public static function minimumNuits(array $nuits): int
     {
         $hauteSaison = false;
