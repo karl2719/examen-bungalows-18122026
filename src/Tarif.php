@@ -27,6 +27,41 @@ final class Tarif
     {
         return self::coefficientSaison($nuit) === self::reglesSaison()['coefficients']['haute'];
     }
+    public static function minimumNuits(array $nuits): int
+    {
+        $hauteSaison = false;
+
+        foreach ($nuits as $nuit) {
+            $md = substr((string) $nuit, 5, 5);
+            if ($md >= '12-24' || $md <= '01-01') {
+                return 5;
+            }
+            if (self::estHauteSaison((string) $nuit)) {
+                $hauteSaison = true;
+            }
+        }
+
+        if ($hauteSaison) {
+            return 3;
+        }
+
+        return 1;
+    }
+
+    public static function erreursSejourMinimal(string $arrivee, string $depart): array
+    {
+        $nuits = Dates::nuits($arrivee, $depart);
+        $nbNuits = count($nuits);
+        $minimum = self::minimumNuits($nuits);
+
+        if ($nbNuits < $minimum) {
+            return [
+                'Séjour trop court : ' . $minimum . ' nuit(s) minimum pour cette période (' . $nbNuits . ' nuit(s) demandée(s)).',
+            ];
+        }
+
+        return [];
+    }
 
     private static function reglesSaison(): array
     {
