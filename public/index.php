@@ -57,4 +57,26 @@ Flight::route('GET /', fn () => page());
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
 
+Flight::route('POST /devis', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+
+    $erreurs = Bungalows\ControleDemande::erreursR1($saisie, $jour);
+
+    if ($erreurs !== []) {
+        page([
+            'saisie' => $saisie,
+            'jour' => $jour,
+            'resultat' => ['erreurs' => $erreurs],
+        ]);
+        return;
+    }
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable.'],
+    ]);
+});
+
 Flight::start();
