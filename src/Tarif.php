@@ -150,6 +150,25 @@ final class Tarif
     }
 
     /**
+     * Taxe de séjour (R11).
+     * Paramètres lus en base (table taxe_sejour) : montant par adulte et par nuit,
+     * nombre maximum de nuits comptées. Les enfants sont exonérés.
+     * La taxe n'est jamais remisée : elle s'ajoute au net (total = net + taxe).
+     */
+    public static function taxeSejour(PDO $db, int $adulte, int $nbNuits): int
+    {
+        $ligne = $db->query('SELECT montant_nuit, max_nuits FROM taxe_sejour WHERE id = 1')->fetch();
+
+        if ($ligne === false) {
+            return 0;
+        }
+
+        $nc = min($nbNuits, (int) $ligne['max_nuits']);
+
+        return $adulte * $nc * (int) $ligne['montant_nuit'];
+    }
+
+    /**
      * Choisit la remise à appliquer (R10).
      * Les remises ne se cumulent pas : on garde la plus forte (plus grand pourcentage).
      * En cas d'égalité de pourcentage, la remise de longue durée est retenue.

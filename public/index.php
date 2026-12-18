@@ -104,6 +104,10 @@ Flight::route('POST /devis', function (): void {
 
     $net = $sousTotal - $remiseAppliquee['montant'];
 
+    // Taxe de séjour (R11) : par adulte, sur les premières nuits seulement.
+    $taxe = Bungalows\Tarif::taxeSejour($db, $saisie['adultes'], $nbNuits);
+    $total = $net + $taxe;
+
     $lignes = [
         ['Nombre de nuits', (string) $nbNuits],
         ['Sous-total', $sousTotal],
@@ -114,6 +118,8 @@ Flight::route('POST /devis', function (): void {
         $lignes[] = ['Remise', 0];
     }
     $lignes[] = ['Net', $net];
+    $lignes[] = ['Taxe de séjour (sur place)', $taxe];
+    $lignes[] = ['Total', $total];
 
     page([
         'saisie' => $saisie,
