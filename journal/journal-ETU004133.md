@@ -18,9 +18,9 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | N° | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
 |---|---|---|---|---|---|---|
 | 0 | *(exemple)* 18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
-| 1 | | | | | | |
-| 2 | | | | | | |
-| 3 | | | | | | |
+| 1 | 18/12 12h00| 1 | Valitation des dates de reservation(R1) | `ba91f8`  | Vanille 30/02→04/03/2027 : refus (date invalide) ; Vanille 10→10/02/2027 : refus (départ non après arrivée) ; Ylang 10→12/12/2026 (jour simulé 2026-12-18) : refus (arrivée dans le passé) | |
+| 2 | 18/12 12h50 | 1 | Contrôle de Capacité(R3) | `18754d`| Ylang 10→13/02/2027, 2 adultes + 1 enfant : refus (capacité 3 > 2) ; Vanille 10→13/02/2027, 2 adultes + 4 enfants : accepté (4 ≤ 4) ; Vanille 10→13/02/2027, 2 adultes + 5 enfants : refus (capacité 5 > 4) | Correction de la fonction lire dans Dates |
+| 3 | 18/12 13h05| 1 | Durée maximale et adulte minimum(R4) | | Vanille 10→13/02/2027, 0 adulte + 1 enfant : refus (au moins un adulte) ; Vanille 10/02→13/03/2027, 2 adultes : refus (plus de 30 nuits) | |
 
 ## Relectures croisées
 
