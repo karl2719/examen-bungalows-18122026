@@ -118,21 +118,6 @@ final class Tarif
         return (int) $stmt->fetchColumn();
     }
 
-    /** True si la nuit (AAAA-MM-JJ) est en haute saison (R5). */
-    public static function estHauteSaison(string $nuit): bool
-    {
-        $md = substr($nuit, 5, 5); // MM-DD
-
-        // Haute saison : 15 juillet au 15 septembre, et 15 décembre au 5 janvier (bornes incluses)
-        if ($md >= '07-15' && $md <= '09-15') {
-            return true;
-        }
-        if ($md >= '12-15' || $md <= '01-05') {
-            return true;
-        }
-
-        return false;
-    }
 
     /**
      * True si au moins une nuit du séjour est en haute saison.
