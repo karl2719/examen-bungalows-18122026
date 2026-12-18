@@ -1,8 +1,8 @@
 # Journal de bord individuel
 
-**Nom et prénom :** NOM Prénom
-**Numéro étudiant :** ETU0000
-**Binôme avec :** NOM Prénom (ETU0000)
+**Nom et prénom :** RAVOHITSOA Rinah Karl
+**Numéro étudiant :** ETU4061
+**Binôme avec :** ANDRIANASOLO Maminiaina (ETU4133)
 
 ## Mode d'emploi
 
