@@ -5,10 +5,16 @@ namespace Bungalows;
 
 final class Annulation
 {
+    /**
+     * Calcule la pénalité d'annulation (R13, R14).
+     *
+     * @return array{jours_avant:int,pourcentage:int,penalite:int,remboursement:int,reste_du:int}
+     */
     public static function calculer(int $net, int $verse, string $arrivee, string $dateAnnulation): array
     {
         $joursAvant = Dates::ecartJours($dateAnnulation, $arrivee);
-        $pourcentage = self::pourcentage($joursAvant);
+        $arriveeHauteSaison = Tarif::estHauteSaison($arrivee); 
+        $pourcentage = self::pourcentage($joursAvant, $arriveeHauteSaison);
 
         $penalite = intdiv($net * $pourcentage + 50, 100); 
         $remboursement = max(0, $verse - $penalite);
@@ -23,15 +29,15 @@ final class Annulation
         ];
     }
 
-    public static function pourcentage(int $joursAvant ): int
+    public static function pourcentage(int $joursAvant, bool $arriveeHauteSaison): int
     {
         if ($joursAvant < 0) {
             return 100; 
         }
 
-        $seuilSansPenalite = 14;
-        $seuil30 = 7;
-        $seuil70 = 2;
+        $seuilSansPenalite = $arriveeHauteSaison ? 28 : 14;
+        $seuil30 = $arriveeHauteSaison ? 14 : 7;
+        $seuil70 = $arriveeHauteSaison ? 4 : 2;
 
         if ($joursAvant >= $seuilSansPenalite) {
             return 0;
