@@ -44,6 +44,112 @@ final class Tarif
     }
 
     /**
+     * Remise de fidélité (R9).
+     * Les paliers (min_sejours, pourcentage, bloque_si_haute_saison) sont lus en base
+     * (table remise_fidelite). On prend le palier le plus élevé atteint.
+     * - Non applicable si le palier bloque en haute saison et qu'une nuit est en haute saison.
+     * - Un séjour terminé = réservation CONFIRMEE dont le départ est <= jour.
+     * - Le client est identifié par son courriel (majuscules/espaces ignorés).
+     *
+     * @param list<string> $nuits
+     * @return array{pourcentage:int,montant:int,applicable:bool,nb_sejours:int}
+     */
+    public static function remiseFidelite(PDO $db, int $sousTotal, string $email, string $jour, array $nuits): array
+    {
+        $nbSejours = self::nbSejoursTermines($db, $email, $jour);
+
+        // Palier le plus élevé atteint (lu depuis la base)
+        $stmt = $db->prepare(
+            'SELECT pourcentage, bloque_si_haute_saison
+             FROM remise_fidelite
+             WHERE min_sejours <= :nb
+             ORDER BY min_sejours DESC
+             LIMIT 1'
+        );
+        $stmt->execute(['nb' => $nbSejours]);
+        $ligne = $stmt->fetch();
+
+        if ($ligne === false) {
+            return ['pourcentage' => 0, 'montant' => 0, 'applicable' => false, 'nb_sejours' => $nbSejours];
+        }
+
+        $pourcentage = (int) $ligne['pourcentage'];
+        $bloqueSiHauteSaison = ((int) $ligne['bloque_si_haute_saison']) === 1;
+
+        // pas de remise fidélité si une nuit est en haute saison
+        $applicable = $pourcentage > 0;
+        if ($bloqueSiHauteSaison && self::contientHauteSaison($nuits)) {
+            $applicable = false;
+        }
+
+        if (!$applicable) {
+            return [
+                'pourcentage' => $pourcentage,
+                'montant' => 0,
+                'applicable' => false,
+                'nb_sejours' => $nbSejours,
+            ];
+        }
+
+        return [
+            'pourcentage' => $pourcentage,
+            'montant' => self::arrondir($sousTotal * $pourcentage, 100),
+            'applicable' => true,
+            'nb_sejours' => $nbSejours,
+        ];
+    }
+
+    /**
+     * Nombre de séjours terminés du client (CONFIRMEE, depart <= jour).
+     * Courriel normalisé (minuscules, espaces autour ignorés).
+     */
+    public static function nbSejoursTermines(PDO $db, string $email, string $jour): int
+    {
+        $email = strtolower(trim($email));
+
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) FROM reservation
+             WHERE statut = 'CONFIRMEE'
+               AND depart <= :jour
+               AND LOWER(TRIM(email)) = :email"
+        );
+        $stmt->execute(['jour' => $jour, 'email' => $email]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** True si la nuit (AAAA-MM-JJ) est en haute saison (R5). */
+    public static function estHauteSaison(string $nuit): bool
+    {
+        $md = substr($nuit, 5, 5); // MM-DD
+
+        // Haute saison : 15 juillet au 15 septembre, et 15 décembre au 5 janvier (bornes incluses)
+        if ($md >= '07-15' && $md <= '09-15') {
+            return true;
+        }
+        if ($md >= '12-15' || $md <= '01-05') {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * True si au moins une nuit du séjour est en haute saison.
+     *
+     * @param list<string> $nuits
+     */
+    public static function contientHauteSaison(array $nuits): bool
+    {
+        foreach ($nuits as $nuit) {
+            if (self::estHauteSaison($nuit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Arrondi à l'entier le plus proche (0,5 vers le haut), en arithmétique entière.
      * Calcule round(valeur / diviseur).
      */
