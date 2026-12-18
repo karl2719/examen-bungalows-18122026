@@ -198,7 +198,7 @@ Flight::route('POST /reserver', function (): void {
     ]);
 });
 
-Flight::route('POST /annuler/@id', function (int $id): void {
+Flight::route('POST /annuler/@id', function (string $id): void {
     $jour = jourDuFormulaire();
     $db = Base::ouvrir();
 
