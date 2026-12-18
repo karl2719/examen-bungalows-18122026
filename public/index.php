@@ -120,6 +120,17 @@ Flight::route('POST /devis', function (): void {
     $lignes[] = ['Net', $net];
     $lignes[] = ['Taxe de séjour (sur place)', $taxe];
     $lignes[] = ['Total', $total];
+    // R7 : séjour minimal (contrôlé seulement si la demande est valide)
+    $erreurs = Bungalows\Tarif::erreursSejourMinimal($saisie['arrivee'], $saisie['depart']);
+
+    if ($erreurs !== []) {
+        page([
+            'saisie' => $saisie,
+            'jour' => $jour,
+            'resultat' => ['erreurs' => $erreurs],
+        ]);
+        return;
+    }
 
     page([
         'saisie' => $saisie,
