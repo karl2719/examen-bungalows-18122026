@@ -5,6 +5,8 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Dates;
+use Bungalows\Disponibilite;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -50,12 +52,8 @@ function jourDuFormulaire(): string
     return $jour !== '' ? $jour : date('Y-m-d');
 }
 
-Flight::route('GET /', fn () => page());
 
-// À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /devis          calcule et affiche le devis, ou les refus
-//   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
+Flight::route('GET /', fn () => page());
 
 Flight::route('POST /devis', function (): void {
     $saisie = demande();
@@ -64,30 +62,139 @@ Flight::route('POST /devis', function (): void {
 
     $erreurs = Bungalows\ControleDemande::erreursDemande($saisie, $jour, $db);
 
+    // Disponibilité (R2) : contrôlée seulement si la demande de base est valide.
+    if ($erreurs === [] && !Disponibilite::estDisponible(
+        $db,
+        $saisie['id_bungalow'],
+        $saisie['arrivee'],
+        $saisie['depart']
+    )) {
+        $erreurs[] = 'Le bungalow est déjà réservé ou fermé sur ces dates.';
+    }
+
     if ($erreurs !== []) {
         page([
             'saisie' => $saisie,
             'jour' => $jour,
-            'resultat' => ['erreurs' => $erreurs],
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
         ]);
         return;
     }
 
     $erreurs = Bungalows\Tarif::erreursSejourMinimal($saisie['arrivee'], $saisie['depart']);
+    $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = ?');
+    $stmt->execute([$saisie['id_bungalow']]);
+    $bungalow = $stmt->fetch();
 
-    if ($erreurs !== []) {
+    $nuits = Dates::nuits($saisie['arrivee'], $saisie['depart']);
+    $nbNuits = count($nuits);
+    $prixBase = (int) $bungalow['prix_base'];
+
+    $detail = [];
+    $sousTotal = 0;
+    foreach ($nuits as $nuit) {
+        $prixNuit = $prixBase; // base (saisons/week-end à ajouter au niveau 2)
+        $detail[] = [$nuit, $prixNuit];
+        $sousTotal += $prixNuit;
+    }
+
+    // Remises (R8 durée, R9 fidélité) : on applique la plus forte (R10).
+    $remiseDuree = Bungalows\Tarif::remiseLongueDuree($db, $sousTotal, $nbNuits);
+    $remiseFidelite = Bungalows\Tarif::remiseFidelite($db, $sousTotal, $saisie['email'], $jour, $nuits);
+    $remiseAppliquee = Bungalows\Tarif::choisirRemise($remiseDuree, $remiseFidelite);
+
+    $net = $sousTotal - $remiseAppliquee['montant'];
+
+    // Taxe de séjour (R11) : par adulte, sur les premières nuits seulement.
+    $taxe = Bungalows\Tarif::taxeSejour($db, $saisie['adultes'], $nbNuits);
+    $total = $net + $taxe;
+
+    $lignes = [
+        ['Nombre de nuits', (string) $nbNuits],
+        ['Sous-total', $sousTotal],
+    ];
+    if ($remiseAppliquee['montant'] > 0) {
+        $lignes[] = ['Remise ' . $remiseAppliquee['type'] . ' (' . $remiseAppliquee['pourcentage'] . ' %)', -$remiseAppliquee['montant']];
+    } else {
+        $lignes[] = ['Remise', 0];
+    }
+    $lignes[] = ['Net', $net];
+    $lignes[] = ['Taxe de séjour (sur place)', $taxe];
+    $lignes[] = ['Total', $total];
+    // R7 : séjour minimal (contrôlé seulement si la demande est valide)
+    $erreursMin = Bungalows\Tarif::erreursSejourMinimal($saisie['arrivee'], $saisie['depart']);
+    if ($erreursMin !== []) {
+        $erreurs = array_merge($erreurs, $erreursMin);
         page([
             'saisie' => $saisie,
             'jour' => $jour,
-            'resultat' => ['erreurs' => $erreurs],
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
         ]);
+        return;
+    }
+
+    $acompte = Bungalows\Acompte::calculer($net, $saisie['arrivee'], $jour);
+    $lignes[] = ['Acompte à verser', $acompte];
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => $lignes,
+            'detail' => $detail,
+            'reservable' => true,
+            'net' => $net,
+            'taxe' => $taxe,
+            'acompte' => $acompte,
+        ],
+    ]);
+});
+
+Flight::route('POST /reserver', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $erreurs = Bungalows\ControleDemande::erreursDemande($saisie, $jour, $db);
+    if ($erreurs === []) {
+        $erreurs = array_merge($erreurs, Bungalows\Tarif::erreursSejourMinimal($saisie['arrivee'], $saisie['depart']));
+    }
+    if ($erreurs !== []) {
+        page(['saisie' => $saisie, 'jour' => $jour, 'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false]]);
+        return;
+    }
+
+    $stmt = $db->prepare('SELECT * FROM bungalow WHERE id = ?');
+    $stmt->execute([$saisie['id_bungalow']]);
+    $bungalow = $stmt->fetch();
+
+    $nuits = Dates::nuits($saisie['arrivee'], $saisie['depart']);
+    $nbNuits = count($nuits);
+    $prixBase = (int) $bungalow['prix_base'];
+    $sousTotal = 0;
+    foreach ($nuits as $nuit) {
+        $sousTotal += $prixBase;
+    }
+
+    $remiseDuree = Bungalows\Tarif::remiseLongueDuree($db, $sousTotal, $nbNuits);
+    $remiseFidelite = Bungalows\Tarif::remiseFidelite($db, $sousTotal, $saisie['email'], $jour, $nuits);
+    $remiseAppliquee = Bungalows\Tarif::choisirRemise($remiseDuree, $remiseFidelite);
+    $net = $sousTotal - $remiseAppliquee['montant'];
+    $taxe = Bungalows\Tarif::taxeSejour($db, $saisie['adultes'], $nbNuits);
+    $acompte = Bungalows\Acompte::calculer($net, $saisie['arrivee'], $jour);
+
+    // R15 : vérification disponibilité + enregistrement dans la même transaction.
+    $res = Bungalows\Reservation::enregistrer($db, $saisie, $jour, $net, $taxe, $acompte);
+    if (!$res['ok']) {
+        page(['saisie' => $saisie, 'jour' => $jour, 'resultat' => ['erreurs' => [$res['erreur']], 'lignes' => [], 'detail' => [], 'reservable' => false]]);
         return;
     }
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
-        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable.'],
+        'message' => ['type' => 'ok', 'texte' => 'Réservation enregistrée. Acompte versé : ' . number_format($acompte, 0, ',', ' ') . ' Ar.'],
     ]);
 });
 
